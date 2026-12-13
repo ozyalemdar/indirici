@@ -10,7 +10,7 @@
   .kart { max-width: 420px; margin: 24px; padding: 32px; background: #fff; border: 1px solid #E8DFD3; border-radius: 8px; text-align: center; }
   h1 { font: 600 22px/1.3 Georgia, serif; margin: 0 0 12px; }
   p { margin: 0 0 16px; color: #5C4F42; }
-  a.dugme { display: inline-block; padding: 12px 24px; background: #C2410C; color: #fff; border-radius: 4px; text-decoration: none; font-weight: 600; }
+  .not { font-size: 14px; }
   .kapali { color: #92400E; }
 </style>
 </head>
@@ -18,29 +18,44 @@
 <div class="kart">
   <h1>Referans Video İndirici</h1>
   <p id="durum">Bağlanılıyor…</p>
-  <p id="baglanti" hidden><a class="dugme" id="git" href="#">Uygulamayı aç</a></p>
+  <p id="not" class="not" hidden></p>
 </div>
 <script>
 (async () => {
   const durum = document.getElementById('durum');
-  try {
-    // Önbelleği atlamak için zaman damgası
-    const r = await fetch('adres.json?t=' + Date.now(), { cache: 'no-store' });
-    const { adres } = await r.json();
-    if (!/^https:\/\/[a-z0-9-]+\.trycloudflare\.com$/.test(adres || '')) throw new Error();
-    document.getElementById('git').href = adres + '/';
-    // Uygulama açık mı? (sunucu /saglik ucunu bu sayfaya izin vererek yanıtlar)
-    const kontrol = new AbortController();
-    setTimeout(() => kontrol.abort(), 8000);
-    const s = await fetch(adres + '/saglik', { cache: 'no-store', signal: kontrol.signal });
-    if (!s.ok) throw new Error();
-    durum.textContent = 'Uygulama açık, yönlendiriliyorsun…';
-    document.getElementById('baglanti').hidden = false;
-    location.replace(adres + '/');
-  } catch {
-    durum.textContent = 'Uygulama şu an kapalı. Bilgisayar açılınca tekrar dene.';
-    durum.className = 'kapali';
+  const not = document.getElementById('not');
+  const json = async (ad) => (await fetch(ad + '?t=' + Date.now(), { cache: 'no-store' })).json();
+
+  // Uygulama açık mı? (sunucu /saglik ucunu bu sayfaya izin vererek yanıtlar)
+  async function acikMi(adres, sn) {
+    const k = new AbortController();
+    const z = setTimeout(() => k.abort(), sn * 1000);
+    try { return (await fetch(adres + '/saglik', { cache: 'no-store', signal: k.signal })).ok; }
+    catch { return false; } finally { clearTimeout(z); }
   }
+  const git = (adres) => { durum.textContent = 'Uygulama açık, yönlendiriliyorsun…'; location.replace(adres + '/'); };
+
+  // 1) Önce bilgisayardaki uygulama (YouTube/Instagram en sorunsuz burada çalışır)
+  try {
+    const { adres } = await json('adres.json');
+    if (/^https:\/\/[a-z0-9-]+\.trycloudflare\.com$/.test(adres || '') && await acikMi(adres, 8)) return git(adres);
+  } catch { /* adres yok */ }
+
+  // 2) Bilgisayar kapalıysa bulut yedeği (uyuyorsa uyanması ~1 dakika sürer)
+  try {
+    const { adres } = await json('yedek.json');
+    if (!/^https:\/\/[a-z0-9-]+\.onrender\.com$/.test(adres || '')) throw new Error();
+    durum.textContent = 'Bilgisayar kapalı; yedek sunucu açılıyor…';
+    not.textContent = 'Bu 1 dakika kadar sürebilir. Yedek sunucuda YouTube ve Instagram bazen engellenebilir; TikTok genelde sorunsuzdur.';
+    not.hidden = false;
+    for (let i = 0; i < 12; i++) {
+      if (await acikMi(adres, 15)) return git(adres);
+    }
+  } catch { /* yedek yok */ }
+
+  durum.textContent = 'Uygulama şu an kapalı. Biraz sonra tekrar dene.';
+  durum.className = 'kapali';
+  not.hidden = true;
 })();
 </script>
 </body>
