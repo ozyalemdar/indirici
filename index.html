@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Referans Video İndirici</title>
+<style>
+  body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #FBF7F0; color: #2B2118; font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  .kart { max-width: 420px; margin: 24px; padding: 32px; background: #fff; border: 1px solid #E8DFD3; border-radius: 8px; text-align: center; }
+  h1 { font: 600 22px/1.3 Georgia, serif; margin: 0 0 12px; }
+  p { margin: 0 0 16px; color: #5C4F42; }
+  a.dugme { display: inline-block; padding: 12px 24px; background: #C2410C; color: #fff; border-radius: 4px; text-decoration: none; font-weight: 600; }
+  .kapali { color: #92400E; }
+</style>
+</head>
+<body>
+<div class="kart">
+  <h1>Referans Video İndirici</h1>
+  <p id="durum">Bağlanılıyor…</p>
+  <p id="baglanti" hidden><a class="dugme" id="git" href="#">Uygulamayı aç</a></p>
+</div>
+<script>
+(async () => {
+  const durum = document.getElementById('durum');
+  try {
+    // Önbelleği atlamak için zaman damgası
+    const r = await fetch('adres.json?t=' + Date.now(), { cache: 'no-store' });
+    const { adres } = await r.json();
+    if (!/^https:\/\/[a-z0-9-]+\.trycloudflare\.com$/.test(adres || '')) throw new Error();
+    document.getElementById('git').href = adres + '/';
+    // Uygulama açık mı? (sunucu /saglik ucunu bu sayfaya izin vererek yanıtlar)
+    const kontrol = new AbortController();
+    setTimeout(() => kontrol.abort(), 8000);
+    const s = await fetch(adres + '/saglik', { cache: 'no-store', signal: kontrol.signal });
+    if (!s.ok) throw new Error();
+    durum.textContent = 'Uygulama açık, yönlendiriliyorsun…';
+    document.getElementById('baglanti').hidden = false;
+    location.replace(adres + '/');
+  } catch {
+    durum.textContent = 'Uygulama şu an kapalı. Bilgisayar açılınca tekrar dene.';
+    durum.className = 'kapali';
+  }
+})();
+</script>
+</body>
+</html>
